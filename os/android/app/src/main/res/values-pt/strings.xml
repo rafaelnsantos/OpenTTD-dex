@@ -11,4 +11,7 @@
     <string name="mouse_capture_active">Mouse capturado. Ctrl+Shift+M libera o ponteiro.</string>
     <string name="mouse_capture_inactive">Captura do mouse inativa ou indisponível.</string>
     <string name="mouse_capture_error">Não foi possível solicitar a captura do mouse.</string>
+    <string name="mouse_speed">Velocidade do mouse capturado: %1$.1fx</string>
+    <string name="mouse_speed_error">Não foi possível alterar a velocidade do mouse.</string>
+    <string name="mouse_speed_save_error">Velocidade alterada, mas não foi possível salvá-la.</string>
 </resources>

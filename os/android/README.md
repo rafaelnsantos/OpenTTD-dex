@@ -4,10 +4,13 @@ Este port experimental gera um APK `arm64-v8a` para Android 8 ou posterior,
 destinado ao Galaxy S23 em DeX com mouse e teclado físicos. O uso em um S23 real,
 incluindo redimensionamento de janela e entrada no monitor externo, precisa ser
 testado no dispositivo. Não há interface adaptada para toque.
-O teclado virtual fica desativado: é necessário um teclado físico para digitar.
+O teclado virtual e os métodos de entrada (IME) ficam desativados na janela do
+jogo para evitar eventos duplicados; é necessário um teclado físico para digitar.
 
-O jogo tenta capturar o mouse ao iniciar e usa velocidade quatro vezes maior durante a
-captura. Pressione **Ctrl+Shift+M** para liberar ou capturar novamente o
+O jogo tenta capturar o mouse ao iniciar. A velocidade inicial durante a captura
+é 3x; use **Ctrl+Shift+U** para aumentar ou **Ctrl+Shift+D** para diminuir, em
+passos de 0,5x, entre 0,5x e 8x. A velocidade escolhida é salva e
+restaurada ao abrir o jogo. Pressione **Ctrl+Shift+M** para liberar ou capturar novamente o
 ponteiro; a captura também é liberada ao trocar de aplicativo. Ela depende do
 suporte do Android/DeX ao modo relativo de mouse.
 
