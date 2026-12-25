@@ -11,4 +11,7 @@
     <string name="mouse_capture_active">Mouse capture active. Ctrl+Shift+M releases it.</string>
     <string name="mouse_capture_inactive">Mouse capture is inactive or unavailable.</string>
     <string name="mouse_capture_error">Could not request mouse capture.</string>
+    <string name="mouse_speed">Captured mouse speed: %1$.1fx</string>
+    <string name="mouse_speed_error">Could not change mouse speed.</string>
+    <string name="mouse_speed_save_error">Mouse speed changed but could not be saved.</string>
 </resources>

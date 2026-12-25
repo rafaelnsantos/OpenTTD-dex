@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.WindowManager;
 import android.widget.Toast;
 import org.libsdl.app.SDLActivity;
 
@@ -26,12 +27,16 @@ public class MainActivity extends SDLActivity {
     private static final int IMPORT_SAVES_REQUEST = 20308;
     private boolean importingShortcut;
     private boolean mouseShortcut;
+    private boolean mouseSpeedUpShortcut;
+    private boolean mouseSpeedDownShortcut;
     private boolean initialMouseCapturePending = true;
+    private boolean initialMouseSpeedPending = true;
     private boolean initialMouseCaptureScheduled;
     private int initialMouseCaptureAttempts;
 
     private static native boolean queueMouseCaptureToggle();
     private static native boolean queueInitialMouseCapture();
+    private static native boolean queueMouseSpeed(int halfSteps);
 
     private void copyAssets(String path, File destination) throws IOException {
         AssetManager assets = getAssets();
@@ -77,6 +82,8 @@ public class MainActivity extends SDLActivity {
             throw new IllegalStateException("Cannot install OpenTTD data", error);
         }
         super.onCreate(state);
+        /* Physical keyboard only: prevent the IME from intercepting and duplicating keys. */
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         scheduleInitialMouseCapture();
         if (!SDLActivity.mBrokenLibraries && !getPreferences(MODE_PRIVATE).getBoolean("importHintShown", false)) {
             Toast.makeText(this, R.string.import_hint, Toast.LENGTH_LONG).show();
@@ -88,10 +95,14 @@ public class MainActivity extends SDLActivity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) scheduleInitialMouseCapture();
+        else {
+            mouseSpeedUpShortcut = false;
+            mouseSpeedDownShortcut = false;
+        }
     }
 
     private void scheduleInitialMouseCapture() {
-        if (SDLActivity.mBrokenLibraries || !initialMouseCapturePending || initialMouseCaptureScheduled ||
+        if (SDLActivity.mBrokenLibraries || (!initialMouseCapturePending && !initialMouseSpeedPending) || initialMouseCaptureScheduled ||
                 isFinishing() || isDestroyed() || !hasWindowFocus()) return;
         initialMouseCaptureScheduled = true;
         getWindow().getDecorView().postDelayed(this::attemptInitialMouseCapture, 500);
@@ -99,18 +110,36 @@ public class MainActivity extends SDLActivity {
 
     private void attemptInitialMouseCapture() {
         initialMouseCaptureScheduled = false;
-        if (!initialMouseCapturePending || isFinishing() || isDestroyed() || !hasWindowFocus()) return;
-        if (SDLActivity.getContentView() != null && SDLActivity.getContentView().hasPointerCapture()) {
+        if ((!initialMouseCapturePending && !initialMouseSpeedPending) || isFinishing() || isDestroyed() || !hasWindowFocus()) return;
+        if (initialMouseCapturePending && SDLActivity.getContentView() != null && SDLActivity.getContentView().hasPointerCapture()) {
             initialMouseCapturePending = false;
-            return;
         }
         if (++initialMouseCaptureAttempts > 60) {
             initialMouseCapturePending = false;
+            initialMouseSpeedPending = false;
             Toast.makeText(this, R.string.mouse_capture_error, Toast.LENGTH_LONG).show();
             return;
         }
-        queueInitialMouseCapture();
+        if (initialMouseSpeedPending && queueMouseSpeed(getPreferences(MODE_PRIVATE).getInt("mouseSpeedHalfSteps", 6))) {
+            initialMouseSpeedPending = false;
+        }
+        if (initialMouseCapturePending) queueInitialMouseCapture();
         scheduleInitialMouseCapture();
+    }
+
+    private void adjustMouseSpeed(int delta) {
+        int speed = getPreferences(MODE_PRIVATE).getInt("mouseSpeedHalfSteps", 6);
+        int next = Math.max(1, Math.min(16, speed + delta));
+        if (!queueMouseSpeed(next)) {
+            Toast.makeText(this, R.string.mouse_speed_error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        initialMouseSpeedPending = false;
+        if (!getPreferences(MODE_PRIVATE).edit().putInt("mouseSpeedHalfSteps", next).commit()) {
+            Toast.makeText(this, R.string.mouse_speed_save_error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, getString(R.string.mouse_speed, next / 2.0f), Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -153,6 +182,25 @@ public class MainActivity extends SDLActivity {
                 }
                 if (event.getAction() == KeyEvent.ACTION_UP && mouseShortcut) {
                     mouseShortcut = false;
+                    return true;
+                }
+            }
+            if (event.getKeyCode() == KeyEvent.KEYCODE_U || event.getKeyCode() == KeyEvent.KEYCODE_D) {
+                boolean up = event.getKeyCode() == KeyEvent.KEYCODE_U;
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() > 0 &&
+                        (up ? mouseSpeedUpShortcut : mouseSpeedDownShortcut)) return true;
+                if (event.getAction() == KeyEvent.ACTION_DOWN && event.isCtrlPressed() && event.isShiftPressed() &&
+                        !event.isAltPressed() && !event.isMetaPressed()) {
+                    if (event.getRepeatCount() == 0) {
+                        if (up) mouseSpeedUpShortcut = true;
+                        else mouseSpeedDownShortcut = true;
+                        adjustMouseSpeed(up ? 1 : -1);
+                    }
+                    return true;
+                }
+                if (event.getAction() == KeyEvent.ACTION_UP && (up ? mouseSpeedUpShortcut : mouseSpeedDownShortcut)) {
+                    if (up) mouseSpeedUpShortcut = false;
+                    else mouseSpeedDownShortcut = false;
                     return true;
                 }
             }

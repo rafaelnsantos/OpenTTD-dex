@@ -41,6 +41,7 @@
 #ifdef __ANDROID__
 static constexpr int ANDROID_MOUSE_CAPTURE_EVENT = 0x44584D01;
 static constexpr int ANDROID_INITIAL_MOUSE_CAPTURE_EVENT = 0x44584D02;
+static constexpr int ANDROID_MOUSE_SPEED_EVENT_BASE = 0x44584D10;
 static std::atomic<bool> android_mouse_ready{false};
 
 static jboolean QueueAndroidMouseEvent(int code)
@@ -60,6 +61,12 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_openttd_dex_MainActivity_queueMou
 extern "C" JNIEXPORT jboolean JNICALL Java_org_openttd_dex_MainActivity_queueInitialMouseCapture(JNIEnv *, jclass)
 {
 	return QueueAndroidMouseEvent(ANDROID_INITIAL_MOUSE_CAPTURE_EVENT);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_org_openttd_dex_MainActivity_queueMouseSpeed(JNIEnv *, jclass, jint half_steps)
+{
+	if (half_steps < 1 || half_steps > 16) return JNI_FALSE;
+	return QueueAndroidMouseEvent(ANDROID_MOUSE_SPEED_EVENT_BASE + half_steps);
 }
 #endif
 
@@ -625,6 +632,13 @@ bool VideoDriver_SDL_Base::PollEvent()
 				} else {
 					_cursor.in_window = true;
 				}
+			} else if (ev.user.code > ANDROID_MOUSE_SPEED_EVENT_BASE && ev.user.code <= ANDROID_MOUSE_SPEED_EVENT_BASE + 16) {
+				int half_steps = ev.user.code - ANDROID_MOUSE_SPEED_EVENT_BASE;
+				char scale[8];
+				SDL_snprintf(scale, sizeof(scale), "%d.%d", half_steps / 2, (half_steps % 2) * 5);
+				if (!SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, scale)) {
+					Debug(Facility::Driver, Severity::Error, "SDL3: Could not change mouse speed: {}", SDL_GetError());
+				}
 			}
 			break;
 #endif
@@ -691,7 +705,7 @@ static std::optional<std::string_view> InitializeSDL()
 #ifdef __ANDROID__
 	/* DeX uses a physical keyboard; avoid a second text path through Android's IME. */
 	if (!SDL_SetHintWithPriority(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0", SDL_HINT_OVERRIDE)) return SDL_GetError();
-	if (!SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "4.0")) return SDL_GetError();
+	if (!SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "3.0")) return SDL_GetError();
 #endif
 
 	/* Check if the video-driver is already initialized. */
