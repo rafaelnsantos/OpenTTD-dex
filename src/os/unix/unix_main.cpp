@@ -16,10 +16,26 @@
 #include <time.h>
 #include <signal.h>
 
+#ifdef __ANDROID__
+#include <SDL3/SDL_log.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3/SDL_system.h>
+#include <unistd.h>
+#endif
+
 #include "../../safeguards.h"
 
 int CDECL main(int argc, char *argv[])
 {
+#ifdef __ANDROID__
+	const char *storage = SDL_GetAndroidInternalStoragePath();
+	if (storage == nullptr || setenv("HOME", storage, 1) != 0 ||
+			setenv("XDG_CONFIG_HOME", storage, 1) != 0 || setenv("XDG_DATA_HOME", storage, 1) != 0 ||
+			chdir((std::string(storage) + "/bundled").c_str()) != 0) {
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Unable to initialize Android storage");
+		return 1;
+	}
+#endif
 	/* Make sure our arguments contain only valid UTF-8 characters. */
 	std::vector<std::string_view> params;
 	for (int i = 0; i < argc; ++i) {

@@ -1,0 +1,84 @@
+name: Android DeX
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a signed release for an existing tag
+        type: boolean
+        default: false
+      tag:
+        description: Existing tag pointing to the selected commit (required when publishing)
+        type: string
+  push:
+    tags:
+      - 'dex-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Build debug APK
+        run: bash os/android/build.sh debug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: openttd-dex-debug-arm64
+          path: os/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Build release APK
+        if: startsWith(github.ref, 'refs/tags/dex-v') || inputs.publish
+        run: bash os/android/build.sh release
+      - name: Sign release APK
+        if: startsWith(github.ref, 'refs/tags/dex-v') || inputs.publish
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?Missing ANDROID_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/openttd-release.jks"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/zipalign" -f -p 4 os/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/openttd-release.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out OpenTTD-DeX-arm64.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose OpenTTD-DeX-arm64.apk
+          rm "$RUNNER_TEMP/openttd-release.jks"
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/dex-v') || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then tag="$REF_NAME"; else tag="$INPUT_TAG"; fi
+          [ -n "$tag" ] || { echo "A release tag is required" >&2; exit 1; }
+          [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$GITHUB_SHA" ] || {
+            echo "The tag must point to the commit being built" >&2
+            exit 1
+          }
+          gh release create "$tag" OpenTTD-DeX-arm64.apk --verify-tag --title "OpenTTD DeX $tag" --generate-notes

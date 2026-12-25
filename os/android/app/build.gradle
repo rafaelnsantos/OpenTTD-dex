@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application'
+}
+
+def sdlSource = System.getenv('SDL_SOURCE')
+def nativeLibraries = System.getenv('OPENTTD_NATIVE_LIBS')
+def gameAssets = System.getenv('OPENTTD_ASSETS')
+if (!sdlSource || !nativeLibraries || !gameAssets) {
+    throw new GradleException('Build with os/android/build.sh to prepare SDL, native libraries and assets')
+}
+
+android {
+    namespace 'org.openttd.dex'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'org.openttd.dex'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '17.0'
+    }
+
+    sourceSets {
+        main {
+            java.srcDir "${sdlSource}/android-project/app/src/main/java"
+            jniLibs.srcDir nativeLibraries
+            assets.srcDir gameAssets
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
