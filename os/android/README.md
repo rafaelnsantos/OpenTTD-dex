@@ -11,8 +11,9 @@ O jogo tenta capturar o mouse ao iniciar. A velocidade inicial durante a captura
 é 3x; use **Ctrl+Shift+U** para aumentar ou **Ctrl+Shift+D** para diminuir, em
 passos de 0,5x, entre 0,5x e 8x. A velocidade escolhida é salva e
 restaurada ao abrir o jogo. Pressione **Ctrl+Shift+M** para liberar ou capturar novamente o
-ponteiro; a captura também é liberada ao trocar de aplicativo. Ela depende do
-suporte do Android/DeX ao modo relativo de mouse.
+ponteiro; a captura também é liberada ao trocar de aplicativo e solicitada
+novamente ao voltar ao jogo, caso estivesse ativa. Ela depende do suporte do
+Android/DeX ao modo relativo de mouse.
 
 O APK inclui SDL 3 e o conjunto gráfico livre OpenGFX. Configurações e saves
 ficam em `Android/data/org.openttd.dex/files/openttd/` no armazenamento

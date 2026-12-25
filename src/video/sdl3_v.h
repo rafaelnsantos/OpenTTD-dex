@@ -106,6 +106,10 @@ private:
 	 */
 	bool edit_box_focused = false;
 
+#ifdef __ANDROID__
+	bool restore_mouse_capture = false; ///< Restore capture after the window regains focus.
+#endif
+
 	int startup_display = 0; ///< The display to show OpenTTD on when starting.
 };
 

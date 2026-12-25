@@ -618,6 +618,7 @@ bool VideoDriver_SDL_Base::PollEvent()
 #ifdef __ANDROID__
 		case SDL_EVENT_USER:
 			if (ev.user.code == ANDROID_MOUSE_CAPTURE_EVENT) {
+				this->restore_mouse_capture = false;
 				bool capture = !SDL_GetWindowRelativeMouseMode(this->sdl_window);
 				if (!SDL_SetWindowRelativeMouseMode(this->sdl_window, capture)) {
 					Debug(Facility::Driver, Severity::Error, "SDL3: Could not change mouse capture: {}", SDL_GetError());
@@ -680,9 +681,22 @@ bool VideoDriver_SDL_Base::PollEvent()
 
 #ifdef __ANDROID__
 		case SDL_EVENT_WINDOW_FOCUS_LOST:
-			if (SDL_GetWindowRelativeMouseMode(this->sdl_window) &&
-					!SDL_SetWindowRelativeMouseMode(this->sdl_window, false)) {
-				Debug(Facility::Driver, Severity::Error, "SDL3: Could not release mouse capture: {}", SDL_GetError());
+			if (SDL_GetWindowRelativeMouseMode(this->sdl_window)) {
+				this->restore_mouse_capture = true;
+				if (!SDL_SetWindowRelativeMouseMode(this->sdl_window, false)) {
+					Debug(Facility::Driver, Severity::Error, "SDL3: Could not release mouse capture: {}", SDL_GetError());
+				}
+			}
+			break;
+
+		case SDL_EVENT_WINDOW_FOCUS_GAINED:
+			if (this->restore_mouse_capture) {
+				this->restore_mouse_capture = false;
+				if (!SDL_SetWindowRelativeMouseMode(this->sdl_window, true)) {
+					Debug(Facility::Driver, Severity::Error, "SDL3: Could not restore mouse capture: {}", SDL_GetError());
+				} else {
+					_cursor.in_window = true;
+				}
 			}
 			break;
 #endif
