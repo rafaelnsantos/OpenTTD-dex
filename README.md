@@ -130,6 +130,8 @@ For more information, see the [directory structure guide](./docs/directory_struc
 
 If you want to compile OpenTTD from source, instructions can be found in [COMPILING.md](./COMPILING.md).
 
+For the experimental Android DeX build, see [os/android/README.md](./os/android/README.md).
+
 ## 2.0) Contact and Community
 
 'Official' channels
