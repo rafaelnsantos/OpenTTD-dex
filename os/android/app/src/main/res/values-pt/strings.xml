@@ -1,0 +1,14 @@
+<resources>
+    <string name="import_hint">Importar saves e cenários: Ctrl+Shift+I</string>
+    <string name="import_choose">Selecione saves (.sav) ou cenários (.scn) do OpenTTD</string>
+    <string name="import_no_picker">Nenhum seletor de arquivos está disponível.</string>
+    <string name="import_none_selected">Nenhum arquivo foi selecionado.</string>
+    <string name="import_in_progress">Importando arquivos...</string>
+    <string name="import_no_storage">O armazenamento compartilhado não está disponível.</string>
+    <string name="import_result">%1$d arquivo(s) importado(s). Feche e abra a janela de carregar para atualizar a lista.</string>
+    <string name="import_errors">Não foi possível importar:</string>
+    <string name="import_title">Importar saves e cenários</string>
+    <string name="mouse_capture_active">Mouse capturado. Ctrl+Shift+M libera o ponteiro.</string>
+    <string name="mouse_capture_inactive">Captura do mouse inativa ou indisponível.</string>
+    <string name="mouse_capture_error">Não foi possível solicitar a captura do mouse.</string>
+</resources>

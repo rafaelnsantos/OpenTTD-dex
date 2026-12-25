@@ -28,8 +28,40 @@
 #	include <emscripten.h>
 #	include <emscripten/html5.h>
 #endif
+#ifdef __ANDROID__
+#	include <atomic>
+#	pragma push_macro("FatalError")
+#	undef FatalError
+#	include <jni.h>
+#	pragma pop_macro("FatalError")
+#endif
 
 #include "../safeguards.h"
+
+#ifdef __ANDROID__
+static constexpr int ANDROID_MOUSE_CAPTURE_EVENT = 0x44584D01;
+static constexpr int ANDROID_INITIAL_MOUSE_CAPTURE_EVENT = 0x44584D02;
+static std::atomic<bool> android_mouse_ready{false};
+
+static jboolean QueueAndroidMouseEvent(int code)
+{
+	if (!android_mouse_ready.load()) return JNI_FALSE;
+	SDL_Event event{};
+	event.type = SDL_EVENT_USER;
+	event.user.code = code;
+	return SDL_PushEvent(&event) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_org_openttd_dex_MainActivity_queueMouseCaptureToggle(JNIEnv *, jclass)
+{
+	return QueueAndroidMouseEvent(ANDROID_MOUSE_CAPTURE_EVENT);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_org_openttd_dex_MainActivity_queueInitialMouseCapture(JNIEnv *, jclass)
+{
+	return QueueAndroidMouseEvent(ANDROID_INITIAL_MOUSE_CAPTURE_EVENT);
+}
+#endif
 
 void VideoDriver_SDL_Base::MakeDirty(int left, int top, int width, int height)
 {
@@ -576,6 +608,26 @@ bool VideoDriver_SDL_Base::PollEvent()
 			}
 			break;
 
+#ifdef __ANDROID__
+		case SDL_EVENT_USER:
+			if (ev.user.code == ANDROID_MOUSE_CAPTURE_EVENT) {
+				bool capture = !SDL_GetWindowRelativeMouseMode(this->sdl_window);
+				if (!SDL_SetWindowRelativeMouseMode(this->sdl_window, capture)) {
+					Debug(Facility::Driver, Severity::Error, "SDL3: Could not change mouse capture: {}", SDL_GetError());
+				} else if (capture) {
+					_cursor.in_window = true;
+				}
+			} else if (ev.user.code == ANDROID_INITIAL_MOUSE_CAPTURE_EVENT) {
+				if ((SDL_GetWindowRelativeMouseMode(this->sdl_window) &&
+						!SDL_SetWindowRelativeMouseMode(this->sdl_window, false)) ||
+						!SDL_SetWindowRelativeMouseMode(this->sdl_window, true)) {
+					Debug(Facility::Driver, Severity::Error, "SDL3: Could not capture mouse at startup: {}", SDL_GetError());
+				} else {
+					_cursor.in_window = true;
+				}
+			}
+			break;
+#endif
 		case SDL_EVENT_TEXT_INPUT: {
 			if (!this->edit_box_focused) break;
 			SDL_Keycode kc = SDL_GetKeyFromName(ev.text.text);
@@ -606,10 +658,20 @@ bool VideoDriver_SDL_Base::PollEvent()
 		case SDL_EVENT_WINDOW_MOUSE_ENTER:
 			/* mouse entered the window, enable cursor */
 			_cursor.in_window = true;
+#ifndef __ANDROID__
 			/* Ensure pointer lock will not occur. */
 			SDL_SetWindowRelativeMouseMode(this->sdl_window, false);
+#endif
 			break;
 
+#ifdef __ANDROID__
+		case SDL_EVENT_WINDOW_FOCUS_LOST:
+			if (SDL_GetWindowRelativeMouseMode(this->sdl_window) &&
+					!SDL_SetWindowRelativeMouseMode(this->sdl_window, false)) {
+				Debug(Facility::Driver, Severity::Error, "SDL3: Could not release mouse capture: {}", SDL_GetError());
+			}
+			break;
+#endif
 		case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 			/* mouse left the window, undraw cursor */
 			UndrawMouseCursor();
@@ -626,6 +688,12 @@ bool VideoDriver_SDL_Base::PollEvent()
  */
 static std::optional<std::string_view> InitializeSDL()
 {
+#ifdef __ANDROID__
+	/* DeX uses a physical keyboard; avoid a second text path through Android's IME. */
+	if (!SDL_SetHintWithPriority(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0", SDL_HINT_OVERRIDE)) return SDL_GetError();
+	if (!SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SPEED_SCALE, "4.0")) return SDL_GetError();
+#endif
+
 	/* Check if the video-driver is already initialized. */
 	if (SDL_WasInit(SDL_INIT_VIDEO)) return std::nullopt;
 
@@ -695,11 +763,18 @@ std::optional<std::string_view> VideoDriver_SDL_Base::Start(const StringList &pa
 	this->is_game_threaded = !GetDriverParamBool(param, "no_threads") && !GetDriverParamBool(param, "no_thread");
 #endif
 
+#ifdef __ANDROID__
+	android_mouse_ready.store(true);
+#endif
+
 	return std::nullopt;
 }
 
 void VideoDriver_SDL_Base::Stop()
 {
+#ifdef __ANDROID__
+	android_mouse_ready.store(false);
+#endif
 	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 	if (!SDL_WasInit(SDL_INIT_AUDIO)) {
 		SDL_Quit(); // If there's nothing left, quit SDL

@@ -28,10 +28,11 @@
 int CDECL main(int argc, char *argv[])
 {
 #ifdef __ANDROID__
-	const char *storage = SDL_GetAndroidInternalStoragePath();
-	if (storage == nullptr || setenv("HOME", storage, 1) != 0 ||
-			setenv("XDG_CONFIG_HOME", storage, 1) != 0 || setenv("XDG_DATA_HOME", storage, 1) != 0 ||
-			chdir((std::string(storage) + "/bundled").c_str()) != 0) {
+	const char *internal_storage = SDL_GetAndroidInternalStoragePath();
+	const char *external_storage = SDL_GetAndroidExternalStoragePath();
+	if (internal_storage == nullptr || external_storage == nullptr || setenv("HOME", external_storage, 1) != 0 ||
+			setenv("XDG_CONFIG_HOME", external_storage, 1) != 0 || setenv("XDG_DATA_HOME", external_storage, 1) != 0 ||
+			chdir((std::string(internal_storage) + "/bundled").c_str()) != 0) {
 		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Unable to initialize Android storage");
 		return 1;
 	}
