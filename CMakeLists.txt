@@ -123,6 +123,9 @@ find_package(Threads REQUIRED)
 
 find_package(ZLIB)
 find_package(LibLZMA)
+if(ANDROID AND NOT LIBLZMA_FOUND)
+    message(FATAL_ERROR "liblzma is required for Android savegame support")
+endif()
 find_package(LZO)
 find_package(PNG)
 
